@@ -79,15 +79,13 @@ public class HotelService {
 
     /**
      * Update room availability based on event type
+     * Now supports date ranges for bookings (check-in to check-out)
      */
     private void updateRoomAvailability(HotelEvent event) {
         // Extract necessary fields from event
         String hotelId = event.getHotelId();
         String roomType = event.getRoomType();
         Integer roomsAffected = event.getRoomsAffected();
-        
-        // Determine date from event (using event timestamp or a specific date field)
-        LocalDate date = event.getTimestamp().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
 
         if (roomType == null || roomsAffected == null) {
             log.warn("Event {} missing roomType or roomsAffected. Skipping availability update.", 
@@ -95,6 +93,51 @@ public class HotelService {
             return;
         }
 
+        // Handle events that don't require date range (e.g., PRICE_CHANGED)
+        if (event.getType() == EventType.PRICE_CHANGED) {
+            log.debug("PRICE_CHANGED: No availability update needed for event {}", event.getEventId());
+            return;
+        }
+
+        // Validate date range for booking/blocking events
+        LocalDate startDate = event.getStartDate();
+        LocalDate endDate = event.getEndDate();
+
+        if (startDate == null || endDate == null) {
+            // Fallback to timestamp for backward compatibility
+            log.warn("Event {} missing date range. Using timestamp as single date.", event.getEventId());
+            startDate = event.getTimestamp().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+            endDate = startDate.plusDays(1); // Single day booking
+        }
+
+        // Validate date range
+        if (!endDate.isAfter(startDate)) {
+            throw new InvalidDateRangeException(startDate, endDate);
+        }
+
+        log.info("Processing event {} for date range: {} to {} ({} days)",
+                event.getEventId(), startDate, endDate, 
+                java.time.temporal.ChronoUnit.DAYS.between(startDate, endDate));
+
+        // Iterate through date range [startDate, endDate) - endDate is exclusive
+        LocalDate currentDate = startDate;
+        int daysProcessed = 0;
+
+        while (currentDate.isBefore(endDate)) {
+            updateRoomAvailabilityForDate(event, hotelId, roomType, roomsAffected, currentDate);
+            currentDate = currentDate.plusDays(1);
+            daysProcessed++;
+        }
+
+        log.info("Completed processing event {} across {} days", event.getEventId(), daysProcessed);
+    }
+
+    /**
+     * Update room availability for a single date
+     * Helper method extracted to handle date range iteration
+     */
+    private void updateRoomAvailabilityForDate(HotelEvent event, String hotelId, 
+                                                String roomType, int roomsAffected, LocalDate date) {
         // Fetch or create room availability record
         RoomAvailabilityId availabilityId = new RoomAvailabilityId(hotelId, date, roomType);
         RoomAvailability availability = roomAvailabilityRepository
@@ -122,14 +165,14 @@ public class HotelService {
                     throw new InsufficientRoomAvailabilityException(
                             hotelId, roomType, roomsAffected, currentAvailability);
                 }
-                log.info("BOOKING_CREATED: Hotel {}, RoomType {}, {} -> {} available",
-                        hotelId, roomType, currentAvailability, newAvailability);
+                log.debug("BOOKING_CREATED: Hotel {}, RoomType {}, Date {}, {} -> {} available",
+                        hotelId, roomType, date, currentAvailability, newAvailability);
                 break;
 
             case BOOKING_CANCELLED:
                 newAvailability = currentAvailability + roomsAffected;
-                log.info("BOOKING_CANCELLED: Hotel {}, RoomType {}, {} -> {} available",
-                        hotelId, roomType, currentAvailability, newAvailability);
+                log.debug("BOOKING_CANCELLED: Hotel {}, RoomType {}, Date {}, {} -> {} available",
+                        hotelId, roomType, date, currentAvailability, newAvailability);
                 break;
 
             case ROOM_BLOCKED:
@@ -138,23 +181,19 @@ public class HotelService {
                     throw new InsufficientRoomAvailabilityException(
                             hotelId, roomType, roomsAffected, currentAvailability);
                 }
-                log.info("ROOM_BLOCKED: Hotel {}, RoomType {}, {} -> {} available",
-                        hotelId, roomType, currentAvailability, newAvailability);
+                log.debug("ROOM_BLOCKED: Hotel {}, RoomType {}, Date {}, {} -> {} available",
+                        hotelId, roomType, date, currentAvailability, newAvailability);
                 break;
 
-            case PRICE_CHANGED:
-                // Price changes don't affect availability
-                log.debug("PRICE_CHANGED: No availability update needed for event {}", event.getEventId());
-                return;
-
             default:
-                log.warn("Unknown event type {} for event {}", event.getType(), event.getEventId());
+                log.warn("Unknown event type {} for event {} on date {}", 
+                        event.getType(), event.getEventId(), date);
                 return;
         }
 
         availability.setAvailableRooms(newAvailability);
         roomAvailabilityRepository.save(availability);
-        log.debug("Updated availability for hotel {}, room type {}, date {}: {} rooms available",
+        log.trace("Updated availability for hotel {}, room type {}, date {}: {} rooms available",
                 hotelId, roomType, date, newAvailability);
     }
 

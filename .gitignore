@@ -1,28 +1,10 @@
-# Compiled class files
-*.class
-
-# Log files
-*.log
-
-# Maven
+HELP.md
 target/
-pom.xml.tag
-pom.xml.releaseBackup
-pom.xml.versionsBackup
-pom.xml.next
-release.properties
-dependency-reduced-pom.xml
-buildNumber.properties
-.mvn/timing.properties
-.mvn/wrapper/maven-wrapper.jar
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
 
-# IDE - IntelliJ IDEA
-.idea/
-*.iws
-*.iml
-*.ipr
-
-# IDE - Eclipse
+### STS ###
 .apt_generated
 .classpath
 .factorypath
@@ -31,15 +13,25 @@ buildNumber.properties
 .springBeans
 .sts4-cache
 
-# IDE - VSCode
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbproject/public/
+/nbproject/build-impl.xml
+/nbproject/nbgen/
+/build/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
 .vscode/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# H2 Database files
-*.db
-
-# Logs
-logs/

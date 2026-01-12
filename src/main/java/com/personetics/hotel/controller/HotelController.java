@@ -36,17 +36,46 @@ public class HotelController {
      * Process a hotel event
      * POST /events
      * 
-     * @param event the hotel event to process
+     * @param eventRequest the hotel event request with date range support
      * @return 202 ACCEPTED with event response
      */
     @PostMapping("/events")
-    public ResponseEntity<EventResponse> processEvent(@RequestBody HotelEvent event) {
+    public ResponseEntity<EventResponse> processEvent(@RequestBody com.personetics.hotel.controller.dto.EventRequest eventRequest) {
         log.info("Received event: {} of type {} for hotel {}", 
-                event.getEventId(), event.getType(), event.getHotelId());
+                eventRequest.getEventId(), eventRequest.getType(), eventRequest.getHotelId());
         
+        // Validate date range for events that require it
+        if (eventRequest.requiresDateRange()) {
+            if (eventRequest.getStartDate() == null || eventRequest.getEndDate() == null) {
+                throw new IllegalArgumentException(
+                    String.format("Event type %s requires both startDate and endDate", 
+                    eventRequest.getType()));
+            }
+            if (!eventRequest.isDateRangeValid()) {
+                throw new com.personetics.hotel.service.InvalidDateRangeException(
+                    eventRequest.getStartDate(), eventRequest.getEndDate());
+            }
+        }
+        
+        // Convert DTO to entity
+        HotelEvent event = new HotelEvent();
+        event.setEventId(eventRequest.getEventId());
+        event.setHotelId(eventRequest.getHotelId());
+        event.setTimestamp(eventRequest.getTimestamp() != null ? 
+                eventRequest.getTimestamp() : java.time.Instant.now());
+        event.setType(eventRequest.getType());
+        event.setRoomType(eventRequest.getRoomType());
+        event.setRoomsAffected(eventRequest.getRoomsAffected());
+        event.setBookingId(eventRequest.getBookingId());
+        event.setPriceChange(eventRequest.getPriceChange());
+        event.setDescription(eventRequest.getDescription());
+        event.setStartDate(eventRequest.getStartDate());
+        event.setEndDate(eventRequest.getEndDate());
+        
+        // Process the event
         hotelService.processEvent(event);
         
-        EventResponse response = EventResponse.accepted(event.getEventId());
+        EventResponse response = EventResponse.accepted(eventRequest.getEventId());
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
     }
 

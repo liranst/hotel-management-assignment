@@ -125,7 +125,9 @@ Event ingestion (`POST /events`) is idempotent. The system tracks processed `eve
 
 * `POST /events` - Process hotel event (Returns 202 Accepted)
 
+  * Payload supports `startDate` and `endDate` for multi-day bookings.
   * Supported Types: `BOOKING_CREATED`, `BOOKING_CANCELLED`, `ROOM_BLOCKED`, `PRICE_CHANGED`
+
 
 ### Availability
 
@@ -137,7 +139,7 @@ Event ingestion (`POST /events`) is idempotent. The system tracks processed `eve
 
 ## Assumptions
 
-* **Booking Duration:** The provided event schema did not include a duration or end-date. I assumed that each `BOOKING_CREATED` event affects availability for the **single date** specified in the timestamp.
+
 
 * **Inventory:** Inventory limits are defined per hotel creation and are hard constraints.
 
@@ -217,7 +219,9 @@ The app will start on `http://localhost:8080`.
 
 ### Running Tests
 
-To run the automated test suite (Unit + Integration):
+You can run the tests using your IDE (IntelliJ / Cursor / Eclipse) by running the `HotelApplicationTests` class.
 
-```
+Alternatively, if you have Maven installed globally:
+
+```bash
 mvn test

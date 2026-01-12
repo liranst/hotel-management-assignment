@@ -3,6 +3,7 @@ package com.personetics.hotel.controller;
 import com.personetics.hotel.controller.dto.ErrorResponse;
 import com.personetics.hotel.service.ConcurrencyRetryException;
 import com.personetics.hotel.service.InsufficientRoomAvailabilityException;
+import com.personetics.hotel.service.InvalidDateRangeException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -56,6 +57,26 @@ public class GlobalExceptionHandler {
         );
         
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(error);
+    }
+
+    /**
+     * Handle invalid date range exceptions
+     * Returns 400 BAD_REQUEST
+     */
+    @ExceptionHandler(com.personetics.hotel.service.InvalidDateRangeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidDateRange(
+            com.personetics.hotel.service.InvalidDateRangeException ex, WebRequest request) {
+        
+        log.warn("Invalid date range: {}", ex.getMessage());
+        
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "Invalid Date Range",
+                ex.getMessage(),
+                request.getDescription(false).replace("uri=", "")
+        );
+        
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
     }
 
     /**

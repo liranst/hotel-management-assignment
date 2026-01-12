@@ -6,10 +6,13 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 /**
  * Entity representing a hotel business event
  * Used for tracking all significant events in the system
+ * 
+ * Updated to support date ranges for bookings (check-in to check-out)
  */
 @Entity
 @Table(name = "hotel_events")
@@ -46,4 +49,19 @@ public class HotelEvent {
 
     @Column(name = "description")
     private String description;
+
+    /**
+     * Start date of the booking/block (check-in date)
+     * For bookings and room blocks, this represents the first day affected
+     */
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    /**
+     * End date of the booking/block (check-out date)
+     * For bookings and room blocks, this represents the day after the last night
+     * (exclusive end date, following standard hotel industry convention)
+     */
+    @Column(name = "end_date")
+    private LocalDate endDate;
 }
